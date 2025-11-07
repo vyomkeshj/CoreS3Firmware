@@ -26,23 +26,34 @@
 #include <time.h>
 #include <sys/time.h>
 
+#include <M5Unified.h>
+
+// Forward declarations
+static void sync_time_with_ntp(void);
+static void measure_enable(bool enable) { (void)enable; }
+
 static int start_chat(int argc, char **argv)
 {
     start_webrtc();
     return 0;
 }
 
-#define RUN_ASYNC(name, body)           \
-    void run_async##name(void *arg)     \
-    {                                   \
-        body;                           \
-        media_lib_thread_destroy(NULL); \
-    }                                   \
-    media_lib_thread_create_from_scheduler(NULL, #name, run_async##name, NULL);
+static void stop_task(void *arg)
+{
+    stop_webrtc();
+    media_lib_thread_destroy(NULL);
+}
+
+static void start_task(void *arg)
+{
+    sync_time_with_ntp();
+    start_webrtc();
+    media_lib_thread_destroy(NULL);
+}
 
 static int stop_chat(int argc, char **argv)
 {
-    RUN_ASYNC(stop, { stop_webrtc(); });
+    media_lib_thread_create_from_scheduler(NULL, "stop", stop_task, NULL);
     return 0;
 }
 
@@ -70,8 +81,6 @@ static int wifi_cli(int argc, char **argv)
 
 static int measure_cli(int argc, char **argv)
 {
-    void measure_enable(bool enable);
-    void show_measure(void);
     measure_enable(true);
     media_lib_thread_sleep(1500);
     measure_enable(false);
@@ -208,11 +217,10 @@ static void thread_scheduler(const char *thread_name, media_lib_thread_cfg_t *sc
 
 static void capture_scheduler(const char *name, esp_capture_thread_schedule_cfg_t *schedule_cfg)
 {
-    media_lib_thread_cfg_t cfg = {
-        .stack_size = schedule_cfg->stack_size,
-        .priority = schedule_cfg->priority,
-        .core_id = schedule_cfg->core_id,
-    };
+    media_lib_thread_cfg_t cfg = {};
+    cfg.stack_size = schedule_cfg->stack_size;
+    cfg.priority = schedule_cfg->priority;
+    cfg.core_id = schedule_cfg->core_id;
     schedule_cfg->stack_in_ext = true;
     thread_scheduler(name, &cfg);
     schedule_cfg->stack_size = cfg.stack_size;
@@ -248,17 +256,14 @@ static int network_event_handler(bool connected)
 {
     // Run async so that not block wifi event callback
     if (connected) {
-        RUN_ASYNC(start, { 
-            sync_time_with_ntp(); 
-            start_webrtc(); 
-        });
+        media_lib_thread_create_from_scheduler(NULL, "start", start_task, NULL);
     } else {
-        RUN_ASYNC(stop, { stop_webrtc(); });
+        media_lib_thread_create_from_scheduler(NULL, "stop", stop_task, NULL);
     }
     return 0;
 }
 
-void app_main(void)
+extern "C" void app_main(void)
 {
     esp_log_level_set("*", ESP_LOG_INFO);
     media_lib_add_default_adapter();

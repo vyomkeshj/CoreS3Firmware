@@ -1,4 +1,4 @@
 
-idf_component_register(SRCS "webrtc.c"  "main.c" "board.c"  "media_sys.c"
-                      "openai_signaling.c"
+idf_component_register(SRCS "webrtc.cpp" "main.cpp" "board.cpp" "media_sys.cpp"
+                      "openai_signaling.cpp"
                        INCLUDE_DIRS ".")

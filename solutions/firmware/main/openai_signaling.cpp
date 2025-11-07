@@ -35,7 +35,7 @@ typedef struct {
     char                    *ephemeral_token;
 } openai_signaling_t;
 
-static char *get_key_end(char *str, char *key, int len)
+static char *get_key_end(char *str, const char *key, int len)
 {
     char *p = strstr(str, key);
     if (p == NULL) {
@@ -77,7 +77,7 @@ static void session_answer(http_resp_t *resp, void *ctx)
     ESP_LOGI(TAG, "Successfully extracted ephemeral token");
 }
 
-static void get_ephemeral_token(openai_signaling_t *sig, char *token, char *voice)
+static void get_ephemeral_token(openai_signaling_t *sig, const char *token, const char *voice)
 {
     ESP_LOGI(TAG, "Getting ephemeral token with API key: %.20s...", token); // Log first 20 chars for debug
     

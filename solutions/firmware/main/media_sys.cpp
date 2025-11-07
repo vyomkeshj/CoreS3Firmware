@@ -46,53 +46,48 @@ static player_system_t  player_sys;
 static int build_capture_system(void)
 {
     // For S3 when use ES7210 it use TDM mode second channel is reference data
-    esp_capture_audio_aec_src_cfg_t codec_cfg = {
-        .record_handle = get_record_handle(),
+    esp_capture_audio_aec_src_cfg_t codec_cfg = {};
+    codec_cfg.record_handle = get_record_handle();
 #if CONFIG_IDF_TARGET_ESP32S3
-        .channel = 4,
-        .channel_mask = 1 | 2,
+    codec_cfg.channel = 4;
+    codec_cfg.channel_mask = 1 | 2;
 #endif
-    };
     // capture_sys.aud_src = esp_capture_new_audio_dev_src(&codec_cfg);
     capture_sys.aud_src = esp_capture_new_audio_aec_src(&codec_cfg);
     RET_ON_NULL(capture_sys.aud_src, -1);
     // Create capture system
-    esp_capture_cfg_t cfg = {
-        .sync_mode = ESP_CAPTURE_SYNC_MODE_AUDIO,
-        .audio_src = capture_sys.aud_src,
-    };
+    esp_capture_cfg_t cfg = {};
+    cfg.sync_mode = ESP_CAPTURE_SYNC_MODE_AUDIO;
+    cfg.audio_src = capture_sys.aud_src;
     esp_capture_open(&cfg, &capture_sys.capture_handle);
     return 0;
 }
 
 static int build_player_system()
 {
-    i2s_render_cfg_t i2s_cfg = {
-        .play_handle = get_playback_handle(),
-    };
+    i2s_render_cfg_t i2s_cfg = {};
+    i2s_cfg.play_handle = get_playback_handle();
     player_sys.audio_render = av_render_alloc_i2s_render(&i2s_cfg);
     if (player_sys.audio_render == NULL) {
         ESP_LOGE(TAG, "Fail to create audio render");
         return -1;
     }
     esp_codec_dev_set_out_vol(i2s_cfg.play_handle, DEFAULT_PLAYBACK_VOL);
-    av_render_cfg_t render_cfg = {
-        .audio_render = player_sys.audio_render,
-        .audio_raw_fifo_size = 8 * 4096,
-        .audio_render_fifo_size = 100 * 1024,
-        .allow_drop_data = false,
-    };
+    av_render_cfg_t render_cfg = {};
+    render_cfg.audio_render = player_sys.audio_render;
+    render_cfg.audio_raw_fifo_size = 8 * 4096;
+    render_cfg.audio_render_fifo_size = 100 * 1024;
+    render_cfg.allow_drop_data = false;
     player_sys.player = av_render_open(&render_cfg);
     if (player_sys.player == NULL) {
         ESP_LOGE(TAG, "Fail to create player");
         return -1;
     }
     // When support AEC, reference data is from speaker right channel for ES8311 so must output 2 channel
-    av_render_audio_frame_info_t aud_info = {
-        .sample_rate = 16000,
-        .channel = 2,
-        .bits_per_sample = 16,
-    };
+    av_render_audio_frame_info_t aud_info = {};
+    aud_info.sample_rate = 16000;
+    aud_info.channel = 2;
+    aud_info.bits_per_sample = 16;
     av_render_set_fixed_frame_info(player_sys.player, &aud_info);
 
     // Buffer 100ms data to avoid network not stable
@@ -124,39 +119,33 @@ int media_sys_get_provider(esp_webrtc_media_provider_t *provide)
 
 int test_capture_to_player(void)
 {
-    esp_capture_sink_cfg_t sink_cfg = {
-        .audio_info = {
-            .format_id = ESP_CAPTURE_FMT_ID_OPUS,
-            .sample_rate = 16000,
-            .channel = 1,
-            .bits_per_sample = 16,
-        },
-    };
+    esp_capture_sink_cfg_t sink_cfg = {};
+    sink_cfg.audio_info.format_id = ESP_CAPTURE_FMT_ID_OPUS;
+    sink_cfg.audio_info.sample_rate = 16000;
+    sink_cfg.audio_info.channel = 1;
+    sink_cfg.audio_info.bits_per_sample = 16;
     // Create capture
     esp_capture_sink_handle_t capture_path = NULL;
     esp_capture_sink_setup(capture_sys.capture_handle, 0, &sink_cfg, &capture_path);
     esp_capture_sink_enable(capture_path, ESP_CAPTURE_RUN_MODE_ALWAYS);
     // Create player
-    av_render_audio_info_t render_aud_info = {
-        .codec = AV_RENDER_AUDIO_CODEC_OPUS,
-        .sample_rate = 16000,
-        .channel = 1,
-    };
+    av_render_audio_info_t render_aud_info = {};
+    render_aud_info.codec = AV_RENDER_AUDIO_CODEC_OPUS;
+    render_aud_info.sample_rate = 16000;
+    render_aud_info.channel = 1;
     av_render_add_audio_stream(player_sys.player, &render_aud_info);
 
     uint32_t start_time = (uint32_t)(esp_timer_get_time() / 1000);
     esp_capture_start(capture_sys.capture_handle);
     while ((uint32_t)(esp_timer_get_time() / 1000) < start_time + 20000) {
         media_lib_thread_sleep(30);
-        esp_capture_stream_frame_t frame = {
-            .stream_type = ESP_CAPTURE_STREAM_TYPE_AUDIO,
-        };
+        esp_capture_stream_frame_t frame = {};
+        frame.stream_type = ESP_CAPTURE_STREAM_TYPE_AUDIO;
         while (esp_capture_sink_acquire_frame(capture_path, &frame, true) == ESP_CAPTURE_ERR_OK) {
-            av_render_audio_data_t audio_data = {
-                .data = frame.data,
-                .size = frame.size,
-                .pts = frame.pts,
-            };
+            av_render_audio_data_t audio_data = {};
+            audio_data.data = frame.data;
+            audio_data.size = (uint32_t)frame.size;
+            audio_data.pts = frame.pts;
             av_render_add_audio_data(player_sys.player, &audio_data);
             esp_capture_sink_release_frame(capture_path, &frame);
         }

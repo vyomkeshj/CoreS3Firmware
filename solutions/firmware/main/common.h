@@ -9,10 +9,6 @@
 
 #pragma once
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 #include "settings.h"
 #include "media_sys.h"
 #include "network.h"
@@ -61,7 +57,7 @@ int start_webrtc(void);
  *      - 0       On success
  *      - Others  Fail to start
  */
-int openai_send_text(char *text);
+int openai_send_text(const char *text);
 
 /**
  * @brief  Query WebRTC status
@@ -79,6 +75,3 @@ void query_webrtc(void);
  */
 int stop_webrtc(void);
 
-#ifdef __cplusplus
-}
-#endif

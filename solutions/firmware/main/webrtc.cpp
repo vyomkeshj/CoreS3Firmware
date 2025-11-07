@@ -30,8 +30,8 @@ typedef enum {
 } attribute_type_t;
 
 struct attribute_t {
-    char            *name;
-    char            *desc;
+    const char      *name;
+    const char      *desc;
     attribute_type_t type;
     union {
         bool         b_state;
@@ -44,8 +44,8 @@ struct attribute_t {
 };
 
 struct class_t {
-    char        *name;
-    char        *desc;
+    const char  *name;
+    const char  *desc;
     attribute_t *attr_list;
     int          attr_num;
     class_t     *next;
@@ -96,19 +96,20 @@ static class_t *build_volume_class(void)
     if (vol == NULL) {
         return NULL;
     }
-    static attribute_t vol_attrs[] = {
-        {
-            .name = "volume",
-            .desc = "Speaker volume range 0-100",
-            .type = ATTRIBUTE_TYPE_INT,
-            .control = set_speaker_volume,
-            .required = true,
-        },
-    };
+    attribute_t *vol_attrs = (attribute_t *)calloc(1, sizeof(attribute_t));
+    if (vol_attrs == NULL) {
+        free(vol);
+        return NULL;
+    }
+    vol_attrs[0].name = "volume";
+    vol_attrs[0].desc = "Speaker volume range 0-100";
+    vol_attrs[0].type = ATTRIBUTE_TYPE_INT;
+    vol_attrs[0].control = set_speaker_volume;
+    vol_attrs[0].required = true;
     vol->name = "SetVolume";
     vol->desc = "Changes speaker volume";
     vol->attr_list = vol_attrs;
-    vol->attr_num = ELEMS(vol_attrs);
+    vol->attr_num = 1;
     return vol;
 }
 
@@ -118,19 +119,20 @@ static class_t *build_door_class(void)
     if (vol == NULL) {
         return NULL;
     }
-    static attribute_t vol_attrs[] = {
-        {
-            .name = "open",
-            .desc = "Open or close the door",
-            .type = ATTRIBUTE_TYPE_BOOL,
-            .control = set_door_state,
-            .required = true,
-        },
-    };
+    attribute_t *vol_attrs = (attribute_t *)calloc(1, sizeof(attribute_t));
+    if (vol_attrs == NULL) {
+        free(vol);
+        return NULL;
+    }
+    vol_attrs[0].name = "open";
+    vol_attrs[0].desc = "Open or close the door";
+    vol_attrs[0].type = ATTRIBUTE_TYPE_BOOL;
+    vol_attrs[0].control = set_door_state;
+    vol_attrs[0].required = true;
     vol->name = "OpenDoor";
     vol->desc = "Toggle the door state to open or close";
     vol->attr_list = vol_attrs;
-    vol->attr_num = ELEMS(vol_attrs);
+    vol->attr_num = 1;
     return vol;
 }
 
@@ -140,49 +142,48 @@ static class_t *build_light_class(void)
     if (light == NULL) {
         return NULL;
     }
-    static attribute_t light_color[] = {
-        {
-            .name = "red",
-            .desc = "Red value in the range of 0-255",
-            .type = ATTRIBUTE_TYPE_INT,
-            .control = set_light_color_red,
-            .required = true,
-        },
-        {
-            .name = "green",
-            .desc = "Green value in the range of 0-255",
-            .type = ATTRIBUTE_TYPE_INT,
-            .control = set_light_color_green,
-            .required = true,
-        },
-        {
-            .name = "blue",
-            .desc = "Blue value in the range of 0-255",
-            .control = set_light_color_blue,
-            .type = ATTRIBUTE_TYPE_INT,
-            .required = true,
-        },
-    };
-    static attribute_t light_attrs[] = {
-        {
-            .name = "LightState",
-            .desc = "New light state (true or false is expected)",
-            .type = ATTRIBUTE_TYPE_BOOL,
-            .control = set_light_on_off,
-            .required = true,
-        },
-        {
-            .name = "LightColor",
-            .desc = "Set light color of red, green and blue",
-            .type = ATTRIBUTE_TYPE_PARENT,
-            .attr_list = light_color,
-            .attr_num = ELEMS(light_color),
-        },
-    };
+    attribute_t *light_color = (attribute_t *)calloc(3, sizeof(attribute_t));
+    if (light_color == NULL) {
+        free(light);
+        return NULL;
+    }
+    light_color[0].name = "red";
+    light_color[0].desc = "Red value in the range of 0-255";
+    light_color[0].type = ATTRIBUTE_TYPE_INT;
+    light_color[0].control = set_light_color_red;
+    light_color[0].required = true;
+    light_color[1].name = "green";
+    light_color[1].desc = "Green value in the range of 0-255";
+    light_color[1].type = ATTRIBUTE_TYPE_INT;
+    light_color[1].control = set_light_color_green;
+    light_color[1].required = true;
+    light_color[2].name = "blue";
+    light_color[2].desc = "Blue value in the range of 0-255";
+    light_color[2].type = ATTRIBUTE_TYPE_INT;
+    light_color[2].control = set_light_color_blue;
+    light_color[2].required = true;
+
+    attribute_t *light_attrs = (attribute_t *)calloc(2, sizeof(attribute_t));
+    if (light_attrs == NULL) {
+        free(light_color);
+        free(light);
+        return NULL;
+    }
+    light_attrs[0].name = "LightState";
+    light_attrs[0].desc = "New light state (true or false is expected)";
+    light_attrs[0].type = ATTRIBUTE_TYPE_BOOL;
+    light_attrs[0].control = set_light_on_off;
+    light_attrs[0].required = true;
+    light_attrs[1].name = "LightColor";
+    light_attrs[1].desc = "Set light color of red, green and blue";
+    light_attrs[1].type = ATTRIBUTE_TYPE_PARENT;
+    light_attrs[1].attr_list = light_color;
+    light_attrs[1].attr_num = 3;
+
     light->name = "SetLightState";
     light->desc = "Changes the state of the light";
     light->attr_list = light_attrs;
-    light->attr_num = ELEMS(light_attrs);
+    light->attr_num = 2;
     return light;
 }
 
@@ -209,7 +210,7 @@ static int build_classes(void)
     return 0;
 }
 
-static char *get_attr_type(attribute_type_t type)
+static const char *get_attr_type(attribute_type_t type)
 {
     if (type == ATTRIBUTE_TYPE_BOOL) {
         return "boolean";
@@ -242,14 +243,14 @@ static int add_parent_attribute(cJSON *parent, attribute_t *attr)
         }
     }
     if (require_num) {
-        cJSON *requires = cJSON_CreateArray();
+        cJSON *reqs = cJSON_CreateArray();
         for (int i = 0; i < attr->attr_num; i++) {
             attribute_t *sub_attr = &attr->attr_list[i];
             if (sub_attr->required) {
-                cJSON_AddItemToArray(requires, cJSON_CreateString(sub_attr->name));
+                cJSON_AddItemToArray(reqs, cJSON_CreateString(sub_attr->name));
             }
         }
-        cJSON_AddItemToObject(parent, "required", requires);
+        cJSON_AddItemToObject(parent, "required", reqs);
     }
     return 0;
 }
@@ -302,14 +303,14 @@ static int send_function_desc(void)
             }
         }
         if (require_num) {
-            cJSON *requires = cJSON_CreateArray();
+            cJSON *reqs = cJSON_CreateArray();
             for (int i = 0; i < iter->attr_num; i++) {
                 attribute_t *attr = &iter->attr_list[i];
                 if (attr->required) {
-                    cJSON_AddItemToArray(requires, cJSON_CreateString(attr->name));
+                    cJSON_AddItemToArray(reqs, cJSON_CreateString(attr->name));
                 }
             }
-            cJSON_AddItemToObject(parameters, "required", requires);
+            cJSON_AddItemToObject(parameters, "required", reqs);
         }
         iter = iter->next;
     }
@@ -433,7 +434,7 @@ static int webrtc_data_handler(esp_webrtc_custom_data_via_t via, uint8_t *data, 
     return 0;
 }
 
-static int send_response(char *text)
+static int send_response(const char *text)
 {
     if (webrtc == NULL) {
         ESP_LOGE(TAG, "WebRTC not started yet");
@@ -468,9 +469,8 @@ static int webrtc_event_handler(esp_webrtc_event_t *event, void *ctx)
     if (event->type == ESP_WEBRTC_EVENT_DATA_CHANNEL_CONNECTED) {
         // As ESP32 act as SCTP server, it does not create data channel automatically
         // Here manually create one data channel
-        esp_peer_data_channel_cfg_t cfg = {
-            .label = "esp_channel",
-        };
+        esp_peer_data_channel_cfg_t cfg = {};
+        cfg.label = (char *)"esp_channel";
         esp_peer_handle_t peer_handle = NULL;
         esp_webrtc_get_peer_connection(webrtc, &peer_handle);
         esp_peer_create_data_channel(peer_handle, &cfg);
@@ -482,7 +482,7 @@ static int webrtc_event_handler(esp_webrtc_event_t *event, void *ctx)
     return 0;
 }
 
-int openai_send_text(char *text)
+int openai_send_text(const char *text)
 {
     if (webrtc == NULL) {
         ESP_LOGE(TAG, "WebRTC not started yet");
@@ -529,35 +529,28 @@ int start_webrtc(void)
         esp_webrtc_close(webrtc);
         webrtc = NULL;
     }
-    esp_peer_default_cfg_t peer_cfg = {
-        .agent_recv_timeout = 500,
-    };
-    openai_signaling_cfg_t openai_cfg = {
-        .token = OPENAI_API_KEY,
-    };
-    esp_webrtc_cfg_t cfg = {
-        .peer_cfg = {
-            .audio_info = {
+    esp_peer_default_cfg_t peer_cfg = {};
+    peer_cfg.agent_recv_timeout = 500;
+    openai_signaling_cfg_t openai_cfg = {};
+    openai_cfg.token = (char *)OPENAI_API_KEY;
+    esp_webrtc_cfg_t cfg = {};
 #ifdef WEBRTC_SUPPORT_OPUS
-                .codec = ESP_PEER_AUDIO_CODEC_OPUS,
-                .sample_rate = 16000,
-                .channel = 1,                // WebRTC mono (AEC processed output)
+    cfg.peer_cfg.audio_info.codec = ESP_PEER_AUDIO_CODEC_OPUS;
+    cfg.peer_cfg.audio_info.sample_rate = 16000;
+    cfg.peer_cfg.audio_info.channel = 1;                // WebRTC mono (AEC processed output)
 #else
-                .codec = ESP_PEER_AUDIO_CODEC_G711A,
+    cfg.peer_cfg.audio_info.codec = ESP_PEER_AUDIO_CODEC_G711A;
 #endif
-            },
-            .audio_dir = ESP_PEER_MEDIA_DIR_SEND_RECV,
-            .enable_data_channel = DATA_CHANNEL_ENABLED,
-            .on_custom_data = webrtc_data_handler,
-            .manual_ch_create = true, // Disable esp_peer create data channel automatically
-            .extra_cfg = &peer_cfg,
-            .extra_size = sizeof(peer_cfg),
-        },
-        .signaling_cfg.extra_cfg = &openai_cfg,
-        .signaling_cfg.extra_size = sizeof(openai_cfg),
-        .peer_impl = esp_peer_get_default_impl(),
-        .signaling_impl = esp_signaling_get_openai_signaling(),
-    };
+    cfg.peer_cfg.audio_dir = ESP_PEER_MEDIA_DIR_SEND_RECV;
+    cfg.peer_cfg.enable_data_channel = DATA_CHANNEL_ENABLED;
+    cfg.peer_cfg.on_custom_data = webrtc_data_handler;
+    cfg.peer_cfg.manual_ch_create = true; // Disable esp_peer create data channel automatically
+    cfg.peer_cfg.extra_cfg = &peer_cfg;
+    cfg.peer_cfg.extra_size = sizeof(peer_cfg);
+    cfg.signaling_cfg.extra_cfg = &openai_cfg;
+    cfg.signaling_cfg.extra_size = sizeof(openai_cfg);
+    cfg.peer_impl = esp_peer_get_default_impl();
+    cfg.signaling_impl = esp_signaling_get_openai_signaling();
     int ret = esp_webrtc_open(&cfg, &webrtc);
     if (ret != 0) {
         ESP_LOGE(TAG, "Fail to open webrtc");
