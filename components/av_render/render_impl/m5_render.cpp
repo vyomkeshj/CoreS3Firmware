@@ -32,8 +32,15 @@ static audio_render_handle_t m5_render_init(void *cfg, int cfg_size)
     ESP_LOGI(TAG, "init render=%p", r);
     M5.Display.println("m5_render_init");
 
+    // Boost output gain via Speaker config before begin (magnification is a digital multiplier)
+    auto spk_cfg = M5.Speaker.config();
+    if (spk_cfg.magnification < 16) {
+        spk_cfg.magnification = 16;
+        M5.Speaker.config(spk_cfg);
+    }
     M5.Speaker.begin();
-    M5.Speaker.setVolume(64);
+    // Raise master and channel volumes
+    M5.Speaker.setVolume(200);
     M5.Speaker.setAllChannelVolume(255);
     M5.Speaker.setChannelVolume(0, 255);
     M5.Display.println("SPEAKER READY");
@@ -58,7 +65,11 @@ static int m5_render_open(audio_render_handle_t render, av_render_audio_frame_in
     r->channel_id = 1;
     // Ensure Speaker is ready (begin() is called in app already)
     // Configure channel volume/master volume can be done in app if needed.
+    M5.Speaker.setAllChannelVolume(255);
     M5.Speaker.setChannelVolume(r->channel_id, 255);
+    if (M5.Speaker.getVolume() < 200) {
+        M5.Speaker.setVolume(200);
+    }
     return 0;
 }
 
