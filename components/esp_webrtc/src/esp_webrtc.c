@@ -338,7 +338,7 @@ static int pc_on_audio_info(esp_peer_audio_stream_info_t *info, void *ctx)
     rtc->recv_aud_info = *info;
     av_render_audio_info_t audio_info = {};
     convert_dec_aud_info(info, &audio_info);
-    printf("Add audio codec %d sample_rate %d\n", audio_info.codec, (int)audio_info.sample_rate);
+    ESP_LOGI(TAG, "Add audio stream codec=%d sr=%d ch=%d", audio_info.codec, (int)audio_info.sample_rate, (int)audio_info.channel);
     av_render_add_audio_stream(rtc->play_handle, &audio_info);
     rtc->recv_aud_info.codec = info->codec;
     return 0;

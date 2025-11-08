@@ -27,6 +27,14 @@
 #include <sys/time.h>
 
 #include <M5Unified.h>
+// If you use ModuleDisplay, write this.
+#include <M5ModuleDisplay.h>
+
+// If you use ModuleRCA, write this.
+// #include <M5ModuleRCA.h>
+
+// If you use Unit LCD, write this.
+#include <M5UnitLCD.h>
 
 // Forward declarations
 static void sync_time_with_ntp(void);
@@ -266,6 +274,32 @@ static int network_event_handler(bool connected)
 extern "C" void app_main(void)
 {
     esp_log_level_set("*", ESP_LOG_INFO);
+
+    auto cfg = M5.config();
+
+    // If you want to play sound from ATOMIC Speaker, write this
+    cfg.external_speaker.atomic_spk     = true;
+    cfg.external_speaker.module_display = true;
+  
+  
+    M5.begin(cfg);
+    M5.Speaker.begin();
+
+    auto count = 20;
+    while (--count > 0) {
+        M5.Display.println("SOUND TEST");
+        M5.Speaker.setVolume(64);
+        M5.Speaker.setAllChannelVolume(255);
+        M5.Speaker.setChannelVolume(0, 255);
+        M5.Speaker.tone(2000, 100);
+      
+        M5.delay(100);
+        M5.Speaker.tone(1000, 100);
+      
+        M5.delay(100);
+        // M5.Speaker.stop();
+    }      
+
     media_lib_add_default_adapter();
     esp_capture_set_thread_scheduler(capture_scheduler);
     media_lib_thread_set_schedule_cb(thread_scheduler);

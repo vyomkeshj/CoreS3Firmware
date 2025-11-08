@@ -370,16 +370,18 @@ int init_codec(codec_init_cfg_t *cfg)
     bool same_i2s = (has_in && has_out && out_cfg.i2s_port == in_cfg.i2s_port);
     ESP_LOGI(TAG, "in:%d out:%d port: %d", has_in, has_out, out_cfg.i2s_port == in_cfg.i2s_port);
     if (has_out) {
-        if (check_i2c_inited(out_cfg.i2c_port) < 0) {
-            ESP_LOGE(TAG, "Fail to int i2c: %d", out_cfg.i2c_port);
-            return -1;
+        if (out_cfg.codec_type != CODEC_TYPE_M5UNITED) {
+            if (check_i2c_inited(out_cfg.i2c_port) < 0) {
+                ESP_LOGE(TAG, "Fail to int i2c: %d", out_cfg.i2c_port);
+                return -1;
+            }
+            ESP_LOGI(TAG, "Success to int i2c: %d", in_cfg.i2c_port);
+            if (_i2s_init(out_cfg.i2s_port, same_i2s ? ESP_CODEC_DEV_TYPE_IN_OUT : ESP_CODEC_DEV_TYPE_OUT, cfg)) {
+                ESP_LOGE(TAG, "Fail to init i2s: %d", out_cfg.i2s_port);
+                return -1;
+            }
+            ESP_LOGI(TAG, "Success to init i2s: %d", in_cfg.i2s_port);
         }
-        ESP_LOGI(TAG, "Success to int i2c: %d", in_cfg.i2c_port);
-        if (_i2s_init(out_cfg.i2s_port, same_i2s ? ESP_CODEC_DEV_TYPE_IN_OUT : ESP_CODEC_DEV_TYPE_OUT, cfg)) {
-            ESP_LOGE(TAG, "Fail to init i2s: %d", out_cfg.i2s_port);
-            return -1;
-        }
-        ESP_LOGI(TAG, "Success to init i2s: %d", in_cfg.i2s_port);
     }
     if (has_in) {
         if (check_i2c_inited(in_cfg.i2c_port) < 0) {
@@ -448,26 +450,33 @@ int init_codec(codec_init_cfg_t *cfg)
                 };
                 codec_res.out_codec_if = dummy_codec_new(&dummy_cfg);
             } break;
+            case CODEC_TYPE_M5UNITED: {
+                // No codec_if / data_if required. Playback handled by M5 render.
+                codec_res.out_codec_if = NULL;
+                codec_res.data_if = NULL;
+            } break;
             default:
                 ESP_LOGE(TAG, "TODO not supported output codec type %d", out_cfg.codec_type);
                 break;
         }
-        esp_codec_dev_cfg_t dev_cfg = {
-            .codec_if = codec_res.out_codec_if,
-            .data_if = codec_res.data_if,
-            .dev_type = ESP_CODEC_DEV_TYPE_OUT,
-        };
-        if (same_codec && cfg->reuse_dev) {
-            dev_cfg.dev_type = ESP_CODEC_DEV_TYPE_IN_OUT;
-        }
-        codec_res.play_dev = esp_codec_dev_new(&dev_cfg);
-        if (same_codec) {
-            if (cfg->reuse_dev) {
-                codec_res.record_dev = codec_res.play_dev;
-            } else {
-                // separate record from playback so that can set different fs
-                dev_cfg.dev_type = ESP_CODEC_DEV_TYPE_IN;
-                codec_res.record_dev = esp_codec_dev_new(&dev_cfg);
+        if (out_cfg.codec_type != CODEC_TYPE_M5UNITED) {
+            esp_codec_dev_cfg_t dev_cfg = {
+                .codec_if = codec_res.out_codec_if,
+                .data_if = codec_res.data_if,
+                .dev_type = ESP_CODEC_DEV_TYPE_OUT,
+            };
+            if (same_codec && cfg->reuse_dev) {
+                dev_cfg.dev_type = ESP_CODEC_DEV_TYPE_IN_OUT;
+            }
+            codec_res.play_dev = esp_codec_dev_new(&dev_cfg);
+            if (same_codec) {
+                if (cfg->reuse_dev) {
+                    codec_res.record_dev = codec_res.play_dev;
+                } else {
+                    // separate record from playback so that can set different fs
+                    dev_cfg.dev_type = ESP_CODEC_DEV_TYPE_IN;
+                    codec_res.record_dev = esp_codec_dev_new(&dev_cfg);
+                }
             }
         }
     }

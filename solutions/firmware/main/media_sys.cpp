@@ -20,6 +20,7 @@
 #include "esp_capture_defaults.h"
 #include "esp_capture_sink.h"
 #include "esp_log.h"
+#include "m5_render.h"
 
 #define RET_ON_NULL(ptr, v) do {                                \
     if (ptr == NULL) {                                          \
@@ -52,9 +53,15 @@ static int build_capture_system(void)
     codec_cfg.channel = 4;
     codec_cfg.channel_mask = 1 | 2;
 #endif
-    // capture_sys.aud_src = esp_capture_new_audio_dev_src(&codec_cfg);
+    // Prefer AEC source; fallback to plain device source on low memory
     capture_sys.aud_src = esp_capture_new_audio_aec_src(&codec_cfg);
-    RET_ON_NULL(capture_sys.aud_src, -1);
+    if (capture_sys.aud_src == NULL) {
+        ESP_LOGW(TAG, "AEC source alloc failed, falling back to audio_dev_src");
+        esp_capture_audio_dev_src_cfg_t dev_cfg = {};
+        dev_cfg.record_handle = get_record_handle();
+        capture_sys.aud_src = esp_capture_new_audio_dev_src(&dev_cfg);
+        RET_ON_NULL(capture_sys.aud_src, -1);
+    }
     // Create capture system
     esp_capture_cfg_t cfg = {};
     cfg.sync_mode = ESP_CAPTURE_SYNC_MODE_AUDIO;
@@ -65,14 +72,29 @@ static int build_capture_system(void)
 
 static int build_player_system()
 {
-    i2s_render_cfg_t i2s_cfg = {};
-    i2s_cfg.play_handle = get_playback_handle();
-    player_sys.audio_render = av_render_alloc_i2s_render(&i2s_cfg);
-    if (player_sys.audio_render == NULL) {
-        ESP_LOGE(TAG, "Fail to create audio render");
-        return -1;
+    codec_cfg_t out_cfg = {};
+    bool use_m5 = false;
+    if (get_out_codec_cfg(&out_cfg) == 0 && out_cfg.codec_type == CODEC_TYPE_M5UNITED) {
+        use_m5 = true;
     }
-    esp_codec_dev_set_out_vol(i2s_cfg.play_handle, DEFAULT_PLAYBACK_VOL);
+    if (use_m5) {
+        ESP_LOGI(TAG, "Audio render: M5Unified");
+        player_sys.audio_render = av_render_alloc_m5_render();
+        if (player_sys.audio_render == NULL) {
+            ESP_LOGE(TAG, "Fail to create M5 audio render");
+            return -1;
+        }
+    } else {
+        ESP_LOGI(TAG, "Audio render: I2S");
+        i2s_render_cfg_t i2s_cfg = {};
+        i2s_cfg.play_handle = get_playback_handle();
+        player_sys.audio_render = av_render_alloc_i2s_render(&i2s_cfg);
+        if (player_sys.audio_render == NULL) {
+            ESP_LOGE(TAG, "Fail to create I2S audio render");
+            return -1;
+        }
+        esp_codec_dev_set_out_vol(i2s_cfg.play_handle, DEFAULT_PLAYBACK_VOL);
+    }
     av_render_cfg_t render_cfg = {};
     render_cfg.audio_render = player_sys.audio_render;
     render_cfg.audio_raw_fifo_size = 8 * 4096;

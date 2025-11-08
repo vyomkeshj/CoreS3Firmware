@@ -372,6 +372,9 @@ static codec_type_t get_codec_type(const char *type)
     if (str_same(type, "ES8311")) {
         return CODEC_TYPE_ES8311;
     }
+    if (str_same(type, "M5UNITED")) {
+        return CODEC_TYPE_M5UNITED;
+    }
     if (str_same(type, "ES8388")) {
         return CODEC_TYPE_ES8388;
     }
