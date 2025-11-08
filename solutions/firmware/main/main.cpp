@@ -271,6 +271,80 @@ static int network_event_handler(bool connected)
     return 0;
 }
 
+
+constexpr std::uint8_t aw88298_i2c_addr = 0x36;
+constexpr std::uint8_t es7210_i2c_addr = 0x40;
+constexpr std::uint8_t aw9523_i2c_addr = 0x58;
+
+static void aw88298_write_reg(std::uint8_t reg, std::uint16_t value)
+{
+  value = __builtin_bswap16(value);
+  M5.In_I2C.writeRegister(aw88298_i2c_addr, reg, (const std::uint8_t*)&value, 2, 400000);
+}
+
+static void es7210_write_reg(std::uint8_t reg, std::uint8_t value)
+{
+  M5.In_I2C.writeRegister(es7210_i2c_addr, reg, &value, 1, 400000);
+}
+
+static void initialize_speaker_cores3()
+{
+  M5.In_I2C.bitOn(aw9523_i2c_addr, 0x02, 0b00000100, 400000);
+
+  aw88298_write_reg( 0x61, 0x0673 );  // boost mode disabled 
+  aw88298_write_reg( 0x04, 0x4040 );  // I2SEN=1 AMPPD=0 PWDN=0
+  aw88298_write_reg( 0x05, 0x0008 );  // RMSE=0 HAGCE=0 HDCCE=0 HMUTE=0
+  aw88298_write_reg( 0x06, 0x14C0 );  // INPLEV=0 (not attenuated), I2SRXEN=1 (enable), CHSEL=01 (left), I2SMD=00 (Philips Standard I2S), I2SFS=00 (16bit), I2SBCK=00 (32*fs), I2SSR=0000 (8kHz)
+  aw88298_write_reg( 0x0C, 0x0064 );  // volume setting (full volume)
+}
+
+static void initialize_microphone_cores3()
+{
+  es7210_write_reg(0x00, 0xFF); // RESET_CTL
+  struct __attribute__((packed)) reg_data_t
+  {
+    uint8_t reg;
+    uint8_t value;
+  };
+  
+  static constexpr reg_data_t data[] =
+  {
+    { 0x00, 0x41 }, // RESET_CTL
+    { 0x01, 0x1f }, // CLK_ON_OFF
+    { 0x06, 0x00 }, // DIGITAL_PDN
+    { 0x07, 0x20 }, // ADC_OSR
+    { 0x08, 0x10 }, // MODE_CFG
+    { 0x09, 0x30 }, // TCT0_CHPINI
+    { 0x0A, 0x30 }, // TCT1_CHPINI
+    { 0x20, 0x0a }, // ADC34_HPF2
+    { 0x21, 0x2a }, // ADC34_HPF1
+    { 0x22, 0x0a }, // ADC12_HPF2
+    { 0x23, 0x2a }, // ADC12_HPF1
+    { 0x02, 0xC1 },
+    { 0x04, 0x01 },
+    { 0x05, 0x00 },
+    { 0x11, 0x60 },
+    { 0x40, 0x42 }, // ANALOG_SYS
+    { 0x41, 0x70 }, // MICBIAS12
+    { 0x42, 0x70 }, // MICBIAS34
+    { 0x43, 0x1B }, // MIC1_GAIN
+    { 0x44, 0x1B }, // MIC2_GAIN
+    { 0x45, 0x00 }, // MIC3_GAIN
+    { 0x46, 0x00 }, // MIC4_GAIN
+    { 0x47, 0x00 }, // MIC1_LP
+    { 0x48, 0x00 }, // MIC2_LP
+    { 0x49, 0x00 }, // MIC3_LP
+    { 0x4A, 0x00 }, // MIC4_LP
+    { 0x4B, 0x00 }, // MIC12_PDN
+    { 0x4C, 0xFF }, // MIC34_PDN
+    { 0x01, 0x14 }, // CLK_ON_OFF
+  };
+  for (auto& d: data)
+  {
+    es7210_write_reg(d.reg, d.value);
+  }
+}
+
 extern "C" void app_main(void)
 {
     esp_log_level_set("*", ESP_LOG_INFO);
@@ -278,28 +352,29 @@ extern "C" void app_main(void)
     auto cfg = M5.config();
 
     // If you want to play sound from ATOMIC Speaker, write this
-    cfg.external_speaker.atomic_spk     = true;
-    cfg.external_speaker.module_display = true;
+    // cfg.external_speaker.atomic_spk     = true;
+    // cfg.external_speaker.module_display = false;
   
   
     M5.begin(cfg);
-    M5.Speaker.begin();
+    // M5.Speaker.begin();
 
     auto count = 20;
-    while (--count > 0) {
-        M5.Display.println("SOUND TEST");
-        M5.Speaker.setVolume(64);
-        M5.Speaker.setAllChannelVolume(255);
-        M5.Speaker.setChannelVolume(0, 255);
-        M5.Speaker.tone(2000, 100);
+    // while (--count > 0) {
+    //     M5.Display.println("SOUND TEST");
+    //     M5.Speaker.setVolume(64);
+    //     M5.Speaker.setAllChannelVolume(255);
+    //     M5.Speaker.setChannelVolume(0, 255);
+    //     M5.Speaker.tone(2000, 100);
       
-        M5.delay(100);
-        M5.Speaker.tone(1000, 100);
+    //     M5.delay(100);
+    //     M5.Speaker.tone(1000, 100);
       
-        M5.delay(100);
-        // M5.Speaker.stop();
-    }      
-
+    //     M5.delay(100);
+    //     // M5.Speaker.stop();
+    // }      
+    initialize_speaker_cores3();
+    initialize_microphone_cores3();
     media_lib_add_default_adapter();
     esp_capture_set_thread_scheduler(capture_scheduler);
     media_lib_thread_set_schedule_cb(thread_scheduler);

@@ -17,6 +17,7 @@
 #include "codec_init.h"
 #include "esp_log.h"
 #include "dummy_codec.h"
+#include "aw88298_dac.h"
 #include "driver/i2c_master.h"
 #include "esp_vfs_fat.h"
 #include "driver/sdmmc_host.h"
@@ -370,18 +371,20 @@ int init_codec(codec_init_cfg_t *cfg)
     bool same_i2s = (has_in && has_out && out_cfg.i2s_port == in_cfg.i2s_port);
     ESP_LOGI(TAG, "in:%d out:%d port: %d", has_in, has_out, out_cfg.i2s_port == in_cfg.i2s_port);
     if (has_out) {
+        // For M5UNITED we still need TX I2S to provide a valid playback handle for AEC,
+        // but no I2C codec is required.
         if (out_cfg.codec_type != CODEC_TYPE_M5UNITED) {
             if (check_i2c_inited(out_cfg.i2c_port) < 0) {
                 ESP_LOGE(TAG, "Fail to int i2c: %d", out_cfg.i2c_port);
                 return -1;
             }
             ESP_LOGI(TAG, "Success to int i2c: %d", in_cfg.i2c_port);
-            if (_i2s_init(out_cfg.i2s_port, same_i2s ? ESP_CODEC_DEV_TYPE_IN_OUT : ESP_CODEC_DEV_TYPE_OUT, cfg)) {
-                ESP_LOGE(TAG, "Fail to init i2s: %d", out_cfg.i2s_port);
-                return -1;
-            }
-            ESP_LOGI(TAG, "Success to init i2s: %d", in_cfg.i2s_port);
         }
+        if (_i2s_init(out_cfg.i2s_port, same_i2s ? ESP_CODEC_DEV_TYPE_IN_OUT : ESP_CODEC_DEV_TYPE_OUT, cfg)) {
+            ESP_LOGE(TAG, "Fail to init i2s: %d", out_cfg.i2s_port);
+            return -1;
+        }
+        ESP_LOGI(TAG, "Success to init i2s: %d", out_cfg.i2s_port);
     }
     if (has_in) {
         if (check_i2c_inited(in_cfg.i2c_port) < 0) {
@@ -443,6 +446,18 @@ int init_codec(codec_init_cfg_t *cfg)
                 };
                 codec_res.out_codec_if = es8388_codec_new(&es8388_cfg);
             } break;
+            case CODEC_TYPE_AW88298: {
+                // Create I2C ctrl interface for AW88298
+                i2c_cfg.addr = out_cfg.i2c_addr ? out_cfg.i2c_addr : 0x36;
+                codec_res.out_ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
+                aw88298_codec_cfg_t aw88298_cfg = { 0 };
+                aw88298_cfg.ctrl_if = codec_res.out_ctrl_if;
+                aw88298_cfg.gpio_if = codec_res.gpio_if;
+                // Use PA pin as reset if hardware wired that way; otherwise leave -1
+                aw88298_cfg.reset_pin = -1;
+                // Leave hw_gain default (0) unless specific calibration is known
+                codec_res.out_codec_if = aw88298_codec_new(&aw88298_cfg);
+            } break;
             case CODEC_TYPE_DUMMY: {
                 dummy_codec_cfg_t dummy_cfg = {
                     .gpio_if = codec_res.gpio_if,
@@ -451,15 +466,19 @@ int init_codec(codec_init_cfg_t *cfg)
                 codec_res.out_codec_if = dummy_codec_new(&dummy_cfg);
             } break;
             case CODEC_TYPE_M5UNITED: {
-                // No codec_if / data_if required. Playback handled by M5 render.
-                codec_res.out_codec_if = NULL;
-                codec_res.data_if = NULL;
+                // Provide a dummy codec interface to satisfy esp_codec_dev,
+                // data_if is I2S for AEC reference only. Actual audio output is via M5 render.
+                dummy_codec_cfg_t dummy_cfg = {
+                    .gpio_if = codec_res.gpio_if,
+                    .enable_gpio = -1,
+                };
+                codec_res.out_codec_if = dummy_codec_new(&dummy_cfg);
             } break;
             default:
                 ESP_LOGE(TAG, "TODO not supported output codec type %d", out_cfg.codec_type);
                 break;
         }
-        if (out_cfg.codec_type != CODEC_TYPE_M5UNITED) {
+        {
             esp_codec_dev_cfg_t dev_cfg = {
                 .codec_if = codec_res.out_codec_if,
                 .data_if = codec_res.data_if,

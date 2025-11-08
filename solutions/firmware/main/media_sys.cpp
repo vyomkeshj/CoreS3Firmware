@@ -49,6 +49,10 @@ static int build_capture_system(void)
     // For S3 when use ES7210 it use TDM mode second channel is reference data
     esp_capture_audio_aec_src_cfg_t codec_cfg = {};
     codec_cfg.record_handle = get_record_handle();
+#if 1
+    // Log handles to diagnose allocation failures
+    ESP_LOGI(TAG, "Handles: record=%p playback=%p", (void *)get_record_handle(), (void *)get_playback_handle());
+#endif
 #if CONFIG_IDF_TARGET_ESP32S3
     codec_cfg.channel = 4;
     codec_cfg.channel_mask = 1 | 2;
@@ -59,6 +63,10 @@ static int build_capture_system(void)
         ESP_LOGW(TAG, "AEC source alloc failed, falling back to audio_dev_src");
         esp_capture_audio_dev_src_cfg_t dev_cfg = {};
         dev_cfg.record_handle = get_record_handle();
+        if (dev_cfg.record_handle == NULL) {
+            ESP_LOGE(TAG, "record_handle is NULL; audio_dev_src cannot be created");
+            return -1;
+        }
         capture_sys.aud_src = esp_capture_new_audio_dev_src(&dev_cfg);
         RET_ON_NULL(capture_sys.aud_src, -1);
     }

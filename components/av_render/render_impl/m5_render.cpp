@@ -55,8 +55,10 @@ static int m5_render_open(audio_render_handle_t render, av_render_audio_frame_in
 
 static int m5_render_write(audio_render_handle_t render, av_render_audio_frame_t *audio_data)
 {
-    ESP_LOGI(TAG, "write render=%p size=%" PRIu32 " pts=%" PRIu32, render, audio_data ? audio_data->size : 0, audio_data ? audio_data->pts : 0);
-    M5.Display.println("m5_render_write");
+    // ESP_LOGI(TAG, "write render=%p size=%" PRIu32 " pts=%" PRIu32, render, audio_data ? audio_data->size : 0, audio_data ? audio_data->pts : 0);
+    M5.Speaker.setVolume(64);
+    M5.Speaker.setAllChannelVolume(255);
+    M5.Speaker.setChannelVolume(0, 255);
 
     if (render == NULL || audio_data == NULL) {
         return -1;
@@ -71,7 +73,7 @@ static int m5_render_write(audio_render_handle_t render, av_render_audio_frame_t
         const int16_t *samples = (const int16_t *)audio_data->data;
         size_t count = audio_data->size / sizeof(int16_t);
         M5.Speaker.playRaw(samples, count, r->info.sample_rate, stereo);
-        ESP_LOGI(TAG, "played 16bit count=%u sr=%d stereo=%d", (unsigned)count, (int)r->info.sample_rate, (int)stereo);
+        // ESP_LOGI(TAG, "played 16bit count=%u sr=%d stereo=%d", (unsigned)count, (int)r->info.sample_rate, (int)stereo);
         return 0;
     }
     // Fallback to 8-bit unsigned if requested

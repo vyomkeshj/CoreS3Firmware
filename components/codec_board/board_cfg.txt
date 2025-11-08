@@ -118,13 +118,6 @@ i2s: {mclk: -1, bclk: 42, din: 41, dout: -1}
 in: {codec: DUMMY}
 camera: {type: dvp, xclk: 10, pclk: 13, vsync: 38, href: 47, d0: 15, d1: 17, d2: 18, d3: 16, d4: 14, d5: 12, d6: 11, d7: 48}
 
-Board: CUSTOM_INMP441_PCM5102A
-i2c: {sda: -1, scl: -1}
-i2s: {mclk: -1, bclk: 1, ws: 4, din: 14, dout: -1}
-i2s: {mclk: -1, bclk: 6, ws: 5, din: -1, dout: 7}
-in: {codec: DUMMY, i2s_port: 0}
-out: {codec: DUMMY, pa: 10, i2s_port: 1}
-
 
 Board: M5STACK_CORE_S3
 i2c: {sda: 12, scl: 11}

@@ -70,6 +70,7 @@ typedef enum {
     CODEC_TYPE_ES7210, /*!< ES7210 codec type */
     CODEC_TYPE_ES7243, /*!< ES7243 codec type */
     CODEC_TYPE_ES8388, /*!< ES8388 codec type */
+    CODEC_TYPE_AW88298, /*!< AW88298 codec type */
     CODEC_TYPE_DUMMY,  /*!< Dummy codec type (which have I2S interface only) */
     CODEC_TYPE_M5UNITED, /*!< M5Unified Speaker device (no I2C/I2S handle from codec_init) */
 } codec_type_t;

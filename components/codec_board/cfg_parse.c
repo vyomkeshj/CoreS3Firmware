@@ -384,6 +384,9 @@ static codec_type_t get_codec_type(const char *type)
     if (str_same(type, "ES7210")) {
         return CODEC_TYPE_ES7210;
     }
+    if (str_same(type, "AW88298")) {
+        return CODEC_TYPE_AW88298;
+    }
     if (str_same(type, "DUMMY")) {
         return CODEC_TYPE_DUMMY;
     }
