@@ -357,6 +357,10 @@ extern "C" void app_main(void)
   
   
     M5.begin(cfg);
+        M5.Speaker.setVolume(64);
+        M5.Speaker.setAllChannelVolume(255);
+        M5.Speaker.setChannelVolume(0, 255);
+
     // M5.Speaker.begin();
 
     auto count = 20;

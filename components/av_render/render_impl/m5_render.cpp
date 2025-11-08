@@ -19,6 +19,7 @@
 typedef struct {
     av_render_audio_frame_info_t info;
     bool                         is_open;
+    int                          channel_id;
 } m5_render_t;
 
 static const char *TAG = "M5_RENDER";
@@ -30,6 +31,12 @@ static audio_render_handle_t m5_render_init(void *cfg, int cfg_size)
     m5_render_t *r = (m5_render_t *)media_lib_calloc(1, sizeof(m5_render_t));
     ESP_LOGI(TAG, "init render=%p", r);
     M5.Display.println("m5_render_init");
+
+    M5.Speaker.begin();
+    M5.Speaker.setVolume(64);
+    M5.Speaker.setAllChannelVolume(255);
+    M5.Speaker.setChannelVolume(0, 255);
+    M5.Display.println("SPEAKER READY");
 
     return r;
 }
@@ -48,17 +55,16 @@ static int m5_render_open(audio_render_handle_t render, av_render_audio_frame_in
     m5_render_t *r = (m5_render_t *)render;
     memcpy(&r->info, info, sizeof(r->info));
     r->is_open = true;
+    r->channel_id = 1;
     // Ensure Speaker is ready (begin() is called in app already)
     // Configure channel volume/master volume can be done in app if needed.
+    M5.Speaker.setChannelVolume(r->channel_id, 255);
     return 0;
 }
 
 static int m5_render_write(audio_render_handle_t render, av_render_audio_frame_t *audio_data)
 {
     // ESP_LOGI(TAG, "write render=%p size=%" PRIu32 " pts=%" PRIu32, render, audio_data ? audio_data->size : 0, audio_data ? audio_data->pts : 0);
-    M5.Speaker.setVolume(64);
-    M5.Speaker.setAllChannelVolume(255);
-    M5.Speaker.setChannelVolume(0, 255);
 
     if (render == NULL || audio_data == NULL) {
         return -1;
@@ -72,7 +78,8 @@ static int m5_render_write(audio_render_handle_t render, av_render_audio_frame_t
     if (r->info.bits_per_sample == 16) {
         const int16_t *samples = (const int16_t *)audio_data->data;
         size_t count = audio_data->size / sizeof(int16_t);
-        M5.Speaker.playRaw(samples, count, r->info.sample_rate, stereo);
+        // Queue onto a fixed channel to avoid restarts
+        M5.Speaker.playRaw(samples, count, r->info.sample_rate, stereo, 1, r->channel_id, false);
         // ESP_LOGI(TAG, "played 16bit count=%u sr=%d stereo=%d", (unsigned)count, (int)r->info.sample_rate, (int)stereo);
         return 0;
     }
@@ -80,7 +87,7 @@ static int m5_render_write(audio_render_handle_t render, av_render_audio_frame_t
     if (r->info.bits_per_sample == 8) {
         const uint8_t *samples = (const uint8_t *)audio_data->data;
         size_t count = audio_data->size / sizeof(uint8_t);
-        M5.Speaker.playRaw(samples, count, r->info.sample_rate, stereo);
+        M5.Speaker.playRaw(samples, count, r->info.sample_rate, stereo, 1, r->channel_id, false);
         ESP_LOGI(TAG, "played 8bit count=%u sr=%d stereo=%d", (unsigned)count, (int)r->info.sample_rate, (int)stereo);
         return 0;
     }
