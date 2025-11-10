@@ -123,5 +123,5 @@ Board: M5STACK_CORE_S3
 i2c: {sda: 12, scl: 11}
 i2s: {mclk: 0, bclk: 34, ws: 33, din: 14, dout: 13}
 out: {codec: M5UNITED}
-in: {codec: ES7210, i2c_addr: 0x40}
+in: {codec: ES7210, i2s_port: 0}
 

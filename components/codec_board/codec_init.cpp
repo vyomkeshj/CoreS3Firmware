@@ -70,11 +70,11 @@ static int _i2c_init(uint8_t port)
     // workaround to check i2c initialized already
     int ret = 0;
 #ifdef USE_I2C_MASTER
-    i2c_master_bus_config_t i2c_bus_config = { 0 };
+    i2c_master_bus_config_t i2c_bus_config = {};
     i2c_bus_config.clk_source = I2C_CLK_SRC_DEFAULT;
     i2c_bus_config.i2c_port = port;
-    i2c_bus_config.scl_io_num = i2c_pin.scl;
-    i2c_bus_config.sda_io_num = i2c_pin.sda;
+    i2c_bus_config.scl_io_num = (gpio_num_t)i2c_pin.scl;
+    i2c_bus_config.sda_io_num = (gpio_num_t)i2c_pin.sda;
     i2c_bus_config.glitch_ignore_cnt = 7;
     i2c_bus_config.flags.enable_internal_pullup = true;
     ret = i2c_new_master_bus(&i2c_bus_config, &i2c_bus_handle[port]);
@@ -153,17 +153,14 @@ static int _i2s_init(uint8_t port, esp_codec_dev_type_t dev_type, codec_init_cfg
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
     i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
     chan_cfg.auto_clear = true;
-    i2s_std_config_t std_cfg = {
-        .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(16000),
-        .slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(32, I2S_SLOT_MODE_STEREO),
-        .gpio_cfg = {
-            .mclk = i2s_cfg.mclk,
-            .bclk = i2s_cfg.bclk,
-            .ws = i2s_cfg.ws,
-            .dout = i2s_cfg.dout,
-            .din = i2s_cfg.din,
-        },
-    };
+    i2s_std_config_t std_cfg = {};
+    std_cfg.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(16000);
+    std_cfg.slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_STEREO);
+    std_cfg.gpio_cfg.mclk = (gpio_num_t)i2s_cfg.mclk;
+    std_cfg.gpio_cfg.bclk = (gpio_num_t)i2s_cfg.bclk;
+    std_cfg.gpio_cfg.ws   = (gpio_num_t)i2s_cfg.ws;
+    std_cfg.gpio_cfg.dout = (gpio_num_t)i2s_cfg.dout;
+    std_cfg.gpio_cfg.din  = (gpio_num_t)i2s_cfg.din;
     bool output = (dev_type & ESP_CODEC_DEV_TYPE_OUT) > 0;
     bool input = (dev_type & ESP_CODEC_DEV_TYPE_IN) > 0;
     // Same I2S have tx and rx but use rx or tx only
@@ -177,18 +174,15 @@ static int _i2s_init(uint8_t port, esp_codec_dev_type_t dev_type, codec_init_cfg
         return 0;
     }
 #ifdef SOC_I2S_SUPPORTS_TDM
-    i2s_tdm_slot_mask_t slot_mask = I2S_TDM_SLOT0 | I2S_TDM_SLOT1 | I2S_TDM_SLOT2 | I2S_TDM_SLOT3;
-    i2s_tdm_config_t tdm_cfg = {
-        .slot_cfg = I2S_TDM_PHILIPS_SLOT_DEFAULT_CONFIG(32, I2S_SLOT_MODE_STEREO, slot_mask),
-        .clk_cfg = I2S_TDM_CLK_DEFAULT_CONFIG(16000),
-        .gpio_cfg = {
-            .mclk = i2s_cfg.mclk,
-            .bclk = i2s_cfg.bclk,
-            .ws = i2s_cfg.ws,
-            .dout = i2s_cfg.dout,
-            .din = i2s_cfg.din,
-        },
-    };
+    i2s_tdm_slot_mask_t slot_mask = (i2s_tdm_slot_mask_t)(I2S_TDM_SLOT0 | I2S_TDM_SLOT1 | I2S_TDM_SLOT2 | I2S_TDM_SLOT3);
+    i2s_tdm_config_t tdm_cfg = {};
+    tdm_cfg.slot_cfg = I2S_TDM_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_STEREO, slot_mask);
+    tdm_cfg.clk_cfg = I2S_TDM_CLK_DEFAULT_CONFIG(16000);
+    tdm_cfg.gpio_cfg.mclk = (gpio_num_t)i2s_cfg.mclk;
+    tdm_cfg.gpio_cfg.bclk = (gpio_num_t)i2s_cfg.bclk;
+    tdm_cfg.gpio_cfg.ws   = (gpio_num_t)i2s_cfg.ws;
+    tdm_cfg.gpio_cfg.dout = (gpio_num_t)i2s_cfg.dout;
+    tdm_cfg.gpio_cfg.din  = (gpio_num_t)i2s_cfg.din;
     tdm_cfg.slot_cfg.total_slot = 4;
 #endif
     chan_cfg.id = I2S_NUM_AUTO; // Use auto ID
@@ -208,17 +202,12 @@ static int _i2s_init(uint8_t port, esp_codec_dev_type_t dev_type, codec_init_cfg
 #endif
 #ifdef SOC_I2S_SUPPORTS_PDM_TX
         else if (init_cfg->out_mode == CODEC_I2S_MODE_PDM) {
-            i2s_pdm_tx_config_t pdm_cfg = {
-                .clk_cfg = I2S_PDM_TX_CLK_DEFAULT_CONFIG(16000),
-                .slot_cfg = I2S_PDM_TX_SLOT_DEFAULT_CONFIG(16, I2S_SLOT_MODE_STEREO),
-                .gpio_cfg = {
-                    .dout = i2s_cfg.dout,
-                    .clk = i2s_cfg.bclk,
-                    .invert_flags = {
-                        .clk_inv = false,
-                    },
-                },
-            };
+            i2s_pdm_tx_config_t pdm_cfg = {};
+            pdm_cfg.clk_cfg = I2S_PDM_TX_CLK_DEFAULT_CONFIG(16000);
+            pdm_cfg.slot_cfg = I2S_PDM_TX_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);
+            pdm_cfg.gpio_cfg.dout = (gpio_num_t)i2s_cfg.dout;
+            pdm_cfg.gpio_cfg.clk = (gpio_num_t)i2s_cfg.bclk;
+            pdm_cfg.gpio_cfg.invert_flags.clk_inv = false;
             ret = i2s_channel_init_pdm_tx_mode(i2s_keep[port]->tx_handle, &pdm_cfg);
             ESP_LOGI(TAG, "output init pdm ret %d", ret);
         }
@@ -237,17 +226,12 @@ static int _i2s_init(uint8_t port, esp_codec_dev_type_t dev_type, codec_init_cfg
 #endif
 #ifdef SOC_I2S_SUPPORTS_PDM_RX
         else if (init_cfg->in_mode == CODEC_I2S_MODE_PDM) {
-            i2s_pdm_rx_config_t pdm_cfg = {
-                .clk_cfg = I2S_PDM_RX_CLK_DEFAULT_CONFIG(16000),
-                .slot_cfg = I2S_PDM_RX_SLOT_DEFAULT_CONFIG(16, I2S_SLOT_MODE_STEREO),
-                .gpio_cfg = {
-                    .din = i2s_cfg.din,
-                    .clk = i2s_cfg.bclk,
-                    .invert_flags = {
-                        .clk_inv = false,
-                    },
-                },
-            };
+            i2s_pdm_rx_config_t pdm_cfg = {};
+            pdm_cfg.clk_cfg = I2S_PDM_RX_CLK_DEFAULT_CONFIG(16000);
+            pdm_cfg.slot_cfg = I2S_PDM_RX_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);
+            pdm_cfg.gpio_cfg.din = (gpio_num_t)i2s_cfg.din;
+            pdm_cfg.gpio_cfg.clk = (gpio_num_t)i2s_cfg.bclk;
+            pdm_cfg.gpio_cfg.invert_flags.clk_inv = false;
             ret = i2s_channel_init_pdm_rx_mode(i2s_keep[port]->rx_handle, &pdm_cfg);
             ESP_LOGI(TAG, "Input init pdm ret %d", ret);
         }
@@ -350,8 +334,8 @@ int init_codec(codec_init_cfg_t *cfg)
         ESP_LOGI(TAG, "Already initialized");
         return 0;
     }
-    codec_cfg_t out_cfg = { 0 };
-    codec_cfg_t in_cfg = { 0 };
+    codec_cfg_t out_cfg = {};
+    codec_cfg_t in_cfg = {};
     bool has_out = false;
     bool has_in = false;
     // Get codec configuration
@@ -371,20 +355,22 @@ int init_codec(codec_init_cfg_t *cfg)
     bool same_i2s = (has_in && has_out && out_cfg.i2s_port == in_cfg.i2s_port);
     ESP_LOGI(TAG, "in:%d out:%d port: %d", has_in, has_out, out_cfg.i2s_port == in_cfg.i2s_port);
     if (has_out) {
-        // For M5UNITED we still need TX I2S to provide a valid playback handle for AEC,
-        // but no I2C codec is required.
-        if (out_cfg.codec_type != CODEC_TYPE_M5UNITED) {
-            if (check_i2c_inited(out_cfg.i2c_port) < 0) {
-                ESP_LOGE(TAG, "Fail to int i2c: %d", out_cfg.i2c_port);
+        // If sharing I2S with input and using M5UNITED for speaker, skip OUT init here.
+        bool skip_out_init = (same_i2s && out_cfg.codec_type == CODEC_TYPE_M5UNITED);
+        if (!skip_out_init) {
+            if (out_cfg.codec_type != CODEC_TYPE_M5UNITED) {
+                if (check_i2c_inited(out_cfg.i2c_port) < 0) {
+                    ESP_LOGE(TAG, "Fail to int i2c: %d", out_cfg.i2c_port);
+                    return -1;
+                }
+                ESP_LOGI(TAG, "Success to int i2c: %d", in_cfg.i2c_port);
+            }
+            if (_i2s_init(out_cfg.i2s_port, same_i2s ? ESP_CODEC_DEV_TYPE_IN_OUT : ESP_CODEC_DEV_TYPE_OUT, cfg)) {
+                ESP_LOGE(TAG, "Fail to init i2s: %d", out_cfg.i2s_port);
                 return -1;
             }
-            ESP_LOGI(TAG, "Success to int i2c: %d", in_cfg.i2c_port);
+            ESP_LOGI(TAG, "Success to init i2s: %d", out_cfg.i2s_port);
         }
-        if (_i2s_init(out_cfg.i2s_port, same_i2s ? ESP_CODEC_DEV_TYPE_IN_OUT : ESP_CODEC_DEV_TYPE_OUT, cfg)) {
-            ESP_LOGE(TAG, "Fail to init i2s: %d", out_cfg.i2s_port);
-            return -1;
-        }
-        ESP_LOGI(TAG, "Success to init i2s: %d", out_cfg.i2s_port);
     }
     if (has_in) {
         if (check_i2c_inited(in_cfg.i2c_port) < 0) {
@@ -392,7 +378,14 @@ int init_codec(codec_init_cfg_t *cfg)
             return -1;
         }
         ESP_LOGI(TAG, "Success to int i2c: %d", in_cfg.i2c_port);
-        if (_i2s_init(in_cfg.i2s_port, same_i2s ? ESP_CODEC_DEV_TYPE_IN_OUT : ESP_CODEC_DEV_TYPE_IN, cfg)) {
+        // Enable TX as well when sharing I2S; for M5UNITED we prefer TX=STD while RX can be TDM.
+        esp_codec_dev_type_t in_dev_type = same_i2s ? ESP_CODEC_DEV_TYPE_IN_OUT : ESP_CODEC_DEV_TYPE_IN;
+#ifdef SOC_I2S_SUPPORTS_TDM
+        if (same_i2s && out_cfg.codec_type == CODEC_TYPE_M5UNITED) {
+            cfg->out_mode = CODEC_I2S_MODE_STD;
+        }
+#endif
+        if (_i2s_init(in_cfg.i2s_port, in_dev_type, cfg)) {
             ESP_LOGE(TAG, "Fail to init i2s: %d", in_cfg.i2s_port);
             return -1;
         }
@@ -403,54 +396,55 @@ int init_codec(codec_init_cfg_t *cfg)
 
     bool same_codec = same_i2s && (in_cfg.codec_type == out_cfg.codec_type);
     if (has_out) {
-        audio_codec_i2s_cfg_t i2s_out_cfg = {
-            .port = out_cfg.i2s_port,
+        audio_codec_i2s_cfg_t i2s_out_cfg = {};
+        i2s_out_cfg.port = (uint8_t)out_cfg.i2s_port;
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
-            .tx_handle = i2s_keep[out_cfg.i2s_port]->tx_handle,
-            .rx_handle = i2s_keep[out_cfg.i2s_port]->rx_handle,
+        i2s_out_cfg.tx_handle = i2s_keep[out_cfg.i2s_port]->tx_handle;
+        i2s_out_cfg.rx_handle = i2s_keep[out_cfg.i2s_port]->rx_handle;
 #endif
-        };
         ESP_LOGI(TAG, "Get out handle %p port %d", i2s_out_cfg.tx_handle, out_cfg.i2s_port);
-        codec_res.data_if = audio_codec_new_i2s_data(&i2s_out_cfg);
+        // Skip binding a data_if when using M5UNITED on shared I2S; render writes via shared TX directly.
+        if (!(same_i2s && out_cfg.codec_type == CODEC_TYPE_M5UNITED)) {
+            codec_res.data_if = audio_codec_new_i2s_data(&i2s_out_cfg);
+        } else {
+            codec_res.data_if = NULL;
+        }
 
-        audio_codec_i2c_cfg_t i2c_cfg = {
-            .port = out_cfg.i2c_port,
+        audio_codec_i2c_cfg_t i2c_cfg = {};
+        i2c_cfg.port = (uint8_t)out_cfg.i2c_port;
 #ifdef USE_I2C_MASTER
-            .bus_handle = get_i2c_bus_handle(out_cfg.i2c_port),
+        i2c_cfg.bus_handle = get_i2c_bus_handle(out_cfg.i2c_port);
 #endif
-        };
         // TODO add other codec support
         switch (out_cfg.codec_type) {
             case CODEC_TYPE_ES8311: {
                 i2c_cfg.addr = out_cfg.i2c_addr ? out_cfg.i2c_addr : ES8311_CODEC_DEFAULT_ADDR;
                 codec_res.out_ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
-                es8311_codec_cfg_t es8311_cfg = {
-                    .codec_mode = same_codec ? ESP_CODEC_DEV_WORK_MODE_BOTH : ESP_CODEC_DEV_WORK_MODE_DAC,
-                    .ctrl_if = codec_res.out_ctrl_if,
-                    .gpio_if = codec_res.gpio_if,
-                    .pa_pin = out_cfg.pa_pin,
-                    .use_mclk = out_cfg.use_mclk,
-                    .hw_gain.pa_gain = out_cfg.pa_gain,
-                };
+                es8311_codec_cfg_t es8311_cfg = {};
+                es8311_cfg.codec_mode = same_codec ? ESP_CODEC_DEV_WORK_MODE_BOTH : ESP_CODEC_DEV_WORK_MODE_DAC;
+                es8311_cfg.ctrl_if = codec_res.out_ctrl_if;
+                es8311_cfg.gpio_if = codec_res.gpio_if;
+                es8311_cfg.pa_pin = out_cfg.pa_pin;
+                es8311_cfg.use_mclk = out_cfg.use_mclk;
+                es8311_cfg.hw_gain.pa_gain = out_cfg.pa_gain;
                 codec_res.out_codec_if = es8311_codec_new(&es8311_cfg);
             } break;
             case CODEC_TYPE_ES8388: {
                 i2c_cfg.addr = out_cfg.i2c_addr ? out_cfg.i2c_addr : ES8388_CODEC_DEFAULT_ADDR;
                 codec_res.out_ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
-                es8388_codec_cfg_t es8388_cfg = {
-                    .codec_mode = same_codec ? ESP_CODEC_DEV_WORK_MODE_BOTH : ESP_CODEC_DEV_WORK_MODE_DAC,
-                    .ctrl_if = codec_res.out_ctrl_if,
-                    .gpio_if = codec_res.gpio_if,
-                    .pa_pin = out_cfg.pa_pin,
-                    .hw_gain.pa_gain = out_cfg.pa_gain,
-                };
+                es8388_codec_cfg_t es8388_cfg = {};
+                es8388_cfg.codec_mode = same_codec ? ESP_CODEC_DEV_WORK_MODE_BOTH : ESP_CODEC_DEV_WORK_MODE_DAC;
+                es8388_cfg.ctrl_if = codec_res.out_ctrl_if;
+                es8388_cfg.gpio_if = codec_res.gpio_if;
+                es8388_cfg.pa_pin = out_cfg.pa_pin;
+                es8388_cfg.hw_gain.pa_gain = out_cfg.pa_gain;
                 codec_res.out_codec_if = es8388_codec_new(&es8388_cfg);
             } break;
             case CODEC_TYPE_AW88298: {
                 // Create I2C ctrl interface for AW88298
                 i2c_cfg.addr = out_cfg.i2c_addr ? out_cfg.i2c_addr : 0x36;
                 codec_res.out_ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
-                aw88298_codec_cfg_t aw88298_cfg = { 0 };
+                aw88298_codec_cfg_t aw88298_cfg = {};
                 aw88298_cfg.ctrl_if = codec_res.out_ctrl_if;
                 aw88298_cfg.gpio_if = codec_res.gpio_if;
                 // Use PA pin as reset if hardware wired that way; otherwise leave -1
@@ -459,31 +453,24 @@ int init_codec(codec_init_cfg_t *cfg)
                 codec_res.out_codec_if = aw88298_codec_new(&aw88298_cfg);
             } break;
             case CODEC_TYPE_DUMMY: {
-                dummy_codec_cfg_t dummy_cfg = {
-                    .gpio_if = codec_res.gpio_if,
-                    .enable_gpio = out_cfg.pa_pin,
-                };
+                dummy_codec_cfg_t dummy_cfg = {};
+                dummy_cfg.gpio_if = codec_res.gpio_if;
+                dummy_cfg.enable_gpio = out_cfg.pa_pin;
                 codec_res.out_codec_if = dummy_codec_new(&dummy_cfg);
             } break;
             case CODEC_TYPE_M5UNITED: {
-                // Provide a dummy codec interface to satisfy esp_codec_dev,
-                // data_if is I2S for AEC reference only. Actual audio output is via M5 render.
-                dummy_codec_cfg_t dummy_cfg = {
-                    .gpio_if = codec_res.gpio_if,
-                    .enable_gpio = -1,
-                };
-                codec_res.out_codec_if = dummy_codec_new(&dummy_cfg);
+                // No out codec device needed; M5 render uses shared TX directly.
+                codec_res.out_codec_if = NULL;
             } break;
             default:
                 ESP_LOGE(TAG, "TODO not supported output codec type %d", out_cfg.codec_type);
                 break;
         }
-        {
-            esp_codec_dev_cfg_t dev_cfg = {
-                .codec_if = codec_res.out_codec_if,
-                .data_if = codec_res.data_if,
-                .dev_type = ESP_CODEC_DEV_TYPE_OUT,
-            };
+        if (!(same_i2s && out_cfg.codec_type == CODEC_TYPE_M5UNITED)) {
+            esp_codec_dev_cfg_t dev_cfg = {};
+            dev_cfg.codec_if = codec_res.out_codec_if;
+            dev_cfg.data_if = codec_res.data_if;
+            dev_cfg.dev_type = ESP_CODEC_DEV_TYPE_OUT;
             if (same_codec && cfg->reuse_dev) {
                 dev_cfg.dev_type = ESP_CODEC_DEV_TYPE_IN_OUT;
             }
@@ -500,31 +487,27 @@ int init_codec(codec_init_cfg_t *cfg)
         }
     }
     if (same_codec == false && has_in) {
-        if (same_i2s == false) {
-            audio_codec_i2s_cfg_t i2s_in_cfg = {
-                .port = in_cfg.i2s_port,
+        // Always prepare input data interface from RX handle, even if sharing I2S
+        audio_codec_i2s_cfg_t i2s_in_cfg = {};
+        i2s_in_cfg.port = (uint8_t)in_cfg.i2s_port;
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
-                .rx_handle = i2s_keep[in_cfg.i2s_port]->rx_handle,
+        i2s_in_cfg.rx_handle = i2s_keep[in_cfg.i2s_port]->rx_handle;
 #endif
-            };
-            ESP_LOGI(TAG, "Get in handle %p port %d", i2s_in_cfg.rx_handle, i2s_in_cfg.port);
-            codec_res.data_in_if = audio_codec_new_i2s_data(&i2s_in_cfg);
-        }
-        audio_codec_i2c_cfg_t i2c_cfg = {
-            .port = in_cfg.i2c_port,
+        ESP_LOGI(TAG, "Get in handle %p port %d", i2s_in_cfg.rx_handle, i2s_in_cfg.port);
+        codec_res.data_in_if = audio_codec_new_i2s_data(&i2s_in_cfg);
+        audio_codec_i2c_cfg_t i2c_cfg = {};
+        i2c_cfg.port = (uint8_t)in_cfg.i2c_port;
 #ifdef USE_I2C_MASTER
-            .bus_handle = get_i2c_bus_handle(in_cfg.i2c_port),
+        i2c_cfg.bus_handle = get_i2c_bus_handle(in_cfg.i2c_port);
 #endif
-        };
         // TODO add other codec support
         switch (in_cfg.codec_type) {
             case CODEC_TYPE_ES7210: {
                 i2c_cfg.addr = in_cfg.i2c_addr ? in_cfg.i2c_addr : ES7210_CODEC_DEFAULT_ADDR;
                 codec_res.in_ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
-                es7210_codec_cfg_t es7210_cfg = {
-                    .ctrl_if = codec_res.in_ctrl_if,
-                    .mic_selected = ES7210_SEL_MIC1 | ES7210_SEL_MIC3,
-                };
+                es7210_codec_cfg_t es7210_cfg = {};
+                es7210_cfg.ctrl_if = codec_res.in_ctrl_if;
+                es7210_cfg.mic_selected = ES7210_SEL_MIC1 | ES7210_SEL_MIC3;
                 if (cfg->in_use_tdm || (cfg->in_mode == CODEC_I2S_MODE_TDM)) {
                     es7210_cfg.mic_selected |= ES7210_SEL_MIC2 | ES7210_SEL_MIC4;
                 }
@@ -534,27 +517,26 @@ int init_codec(codec_init_cfg_t *cfg)
             case CODEC_TYPE_ES7243: {
                 i2c_cfg.addr = in_cfg.i2c_addr ? in_cfg.i2c_addr : ES7243_CODEC_DEFAULT_ADDR;
                 codec_res.in_ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
-                es7243_codec_cfg_t es7243_cfg = {
-                    .ctrl_if = codec_res.in_ctrl_if,
-                };
+                es7243_codec_cfg_t es7243_cfg = {};
+                es7243_cfg.ctrl_if = codec_res.in_ctrl_if;
                 codec_res.in_codec_if = es7243_codec_new(&es7243_cfg);
             } break;
 
             case CODEC_TYPE_DUMMY: {
-                dummy_codec_cfg_t dummy_cfg = {
-                    .gpio_if = codec_res.gpio_if,
-                    .enable_gpio = out_cfg.pa_pin,
-                };
+                dummy_codec_cfg_t dummy_cfg = {};
+                dummy_cfg.gpio_if = codec_res.gpio_if;
+                dummy_cfg.enable_gpio = out_cfg.pa_pin;
                 codec_res.in_codec_if = dummy_codec_new(&dummy_cfg);
             }
             default:
                 break;
         }
-        esp_codec_dev_cfg_t dev_cfg = {
-            .codec_if = codec_res.in_codec_if,
-            .data_if = same_i2s ? codec_res.data_if : codec_res.data_in_if,
-            .dev_type = ESP_CODEC_DEV_TYPE_IN,
-        };
+        const audio_codec_data_if_t *in_data_if =
+            (same_i2s && codec_res.data_if) ? codec_res.data_if : codec_res.data_in_if;
+        esp_codec_dev_cfg_t dev_cfg = {};
+        dev_cfg.codec_if = codec_res.in_codec_if;
+        dev_cfg.data_if = in_data_if;
+        dev_cfg.dev_type = ESP_CODEC_DEV_TYPE_IN;
         codec_res.record_dev = esp_codec_dev_new(&dev_cfg);
     }
     // Set default volume and gain for play and record
@@ -576,6 +558,22 @@ int init_codec(codec_init_cfg_t *cfg)
 esp_codec_dev_handle_t get_playback_handle(void)
 {
     return codec_res.play_dev;
+}
+
+// Shared TX channel getter for speaker when no playback device is created (e.g., M5UNITED).
+void *get_shared_i2s_tx_channel(void)
+{
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+    if (codec_res.play_dev) {
+        if (i2s_keep[codec_res.play_i2s_port] && i2s_keep[codec_res.play_i2s_port]->tx_handle) {
+            return i2s_keep[codec_res.play_i2s_port]->tx_handle;
+        }
+    }
+    if (i2s_keep[codec_res.record_i2s_port] && i2s_keep[codec_res.record_i2s_port]->tx_handle) {
+        return i2s_keep[codec_res.record_i2s_port]->tx_handle;
+    }
+#endif
+    return NULL;
 }
 
 void *get_playback_i2s_channel(void)
@@ -688,7 +686,7 @@ static void sdmmc_get_slot(const int slot, sdmmc_slot_config_t *config)
 
 int mount_sdcard(void)
 {
-    sdcard_cfg_t cfg = { 0 };
+    sdcard_cfg_t cfg = {};
     enable_mmc_phy_power();
     int ret = get_sdcard_config(&cfg);
     if (ret != 0) {
@@ -724,18 +722,18 @@ int mount_sdcard(void)
 #if SOC_SDMMC_USE_GPIO_MATRIX
     slot_config.width = cfg.d3 ? 4 : 1;
     slot_config.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
-    slot_config.d4 = -1;
-    slot_config.d5 = -1;
-    slot_config.d6 = -1;
-    slot_config.d7 = -1;
-    slot_config.cd = -1;
-    slot_config.wp = -1;
-    slot_config.clk = cfg.clk;
-    slot_config.cmd = cfg.cmd;
-    slot_config.d0 = cfg.d0;
-    slot_config.d1 = cfg.d1 ? cfg.d1 : -1;
-    slot_config.d2 = cfg.d2 ? cfg.d2 : -1;
-    slot_config.d3 = cfg.d3 ? cfg.d3 : -1;
+    slot_config.d4 = (gpio_num_t)-1;
+    slot_config.d5 = (gpio_num_t)-1;
+    slot_config.d6 = (gpio_num_t)-1;
+    slot_config.d7 = (gpio_num_t)-1;
+    slot_config.cd = (gpio_num_t)-1;
+    slot_config.wp = (gpio_num_t)-1;
+    slot_config.clk = (gpio_num_t)cfg.clk;
+    slot_config.cmd = (gpio_num_t)cfg.cmd;
+    slot_config.d0 = (gpio_num_t)cfg.d0;
+    slot_config.d1 = (gpio_num_t)(cfg.d1 ? cfg.d1 : -1);
+    slot_config.d2 = (gpio_num_t)(cfg.d2 ? cfg.d2 : -1);
+    slot_config.d3 = (gpio_num_t)(cfg.d3 ? cfg.d3 : -1);
 #endif /* SOC_SDMMC_USE_GPIO_MATRIX */
 #if CONFIG_IDF_TARGET_ESP32P4
     sdmmc_get_slot(0, &slot_config);
