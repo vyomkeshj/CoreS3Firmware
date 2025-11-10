@@ -21,6 +21,8 @@
 #include "esp_capture_sink.h"
 #include "esp_log.h"
 #include "m5_render.h"
+#include "M5Unified.hpp"
+
 
 #define RET_ON_NULL(ptr, v) do {                                \
     if (ptr == NULL) {                                          \

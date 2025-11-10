@@ -22,6 +22,8 @@
 #include "esp_vfs_fat.h"
 #include "driver/sdmmc_host.h"
 #include "driver/sdmmc_defs.h"
+#include "M5Unified.hpp"
+
 
 #define TAG "CODEC_INIT"
 
@@ -185,6 +187,19 @@ static int _i2s_init(uint8_t port, esp_codec_dev_type_t dev_type, codec_init_cfg
     tdm_cfg.gpio_cfg.din  = (gpio_num_t)i2s_cfg.din;
     tdm_cfg.slot_cfg.total_slot = 4;
 #endif
+    // If only one direction is needed, release the unused GPIOs to avoid conflicts.
+    if (!output) {
+        std_cfg.gpio_cfg.dout = (gpio_num_t)-1;
+#ifdef SOC_I2S_SUPPORTS_TDM
+        tdm_cfg.gpio_cfg.dout = (gpio_num_t)-1;
+#endif
+    }
+    if (!input) {
+        std_cfg.gpio_cfg.din = (gpio_num_t)-1;
+#ifdef SOC_I2S_SUPPORTS_TDM
+        tdm_cfg.gpio_cfg.din = (gpio_num_t)-1;
+#endif
+    }
     chan_cfg.id = I2S_NUM_AUTO; // Use auto ID
     int ret = i2s_new_channel(&chan_cfg, output == false ? NULL : &i2s_keep[port]->tx_handle,
                               input == false ? NULL : &i2s_keep[port]->rx_handle);
@@ -355,6 +370,18 @@ int init_codec(codec_init_cfg_t *cfg)
     bool same_i2s = (has_in && has_out && out_cfg.i2s_port == in_cfg.i2s_port);
     ESP_LOGI(TAG, "in:%d out:%d port: %d", has_in, has_out, out_cfg.i2s_port == in_cfg.i2s_port);
     if (has_out) {
+        // If out codec is M5UNITED, pre-configure M5 speaker to use the same I2S pins/port.
+        if (out_cfg.codec_type == CODEC_TYPE_M5UNITED) {
+            codec_i2s_pin_t pins = {};
+            if (get_i2s_pin(out_cfg.i2s_port, &pins) == 0) {
+                m5::speaker_config_t spk = M5.Speaker.config();
+                spk.i2s_port = (i2s_port_t)out_cfg.i2s_port;
+                spk.pin_bck = pins.bclk;
+                spk.pin_ws = pins.ws;
+                spk.pin_data_out = pins.dout;
+                M5.Speaker.config(spk);
+            }
+        }
         // If sharing I2S with input and using M5UNITED for speaker, skip OUT init here.
         bool skip_out_init = (same_i2s && out_cfg.codec_type == CODEC_TYPE_M5UNITED);
         if (!skip_out_init) {
@@ -378,13 +405,9 @@ int init_codec(codec_init_cfg_t *cfg)
             return -1;
         }
         ESP_LOGI(TAG, "Success to int i2c: %d", in_cfg.i2c_port);
-        // Enable TX as well when sharing I2S; for M5UNITED we prefer TX=STD while RX can be TDM.
-        esp_codec_dev_type_t in_dev_type = same_i2s ? ESP_CODEC_DEV_TYPE_IN_OUT : ESP_CODEC_DEV_TYPE_IN;
-#ifdef SOC_I2S_SUPPORTS_TDM
-        if (same_i2s && out_cfg.codec_type == CODEC_TYPE_M5UNITED) {
-            cfg->out_mode = CODEC_I2S_MODE_STD;
-        }
-#endif
+        // When sharing I2S with M5UNITED, let M5.Speaker own TX; only create RX here.
+        bool use_m5_shared = same_i2s && (out_cfg.codec_type == CODEC_TYPE_M5UNITED);
+        esp_codec_dev_type_t in_dev_type = use_m5_shared ? ESP_CODEC_DEV_TYPE_IN : (same_i2s ? ESP_CODEC_DEV_TYPE_IN_OUT : ESP_CODEC_DEV_TYPE_IN);
         if (_i2s_init(in_cfg.i2s_port, in_dev_type, cfg)) {
             ESP_LOGE(TAG, "Fail to init i2s: %d", in_cfg.i2s_port);
             return -1;
@@ -441,6 +464,7 @@ int init_codec(codec_init_cfg_t *cfg)
                 codec_res.out_codec_if = es8388_codec_new(&es8388_cfg);
             } break;
             case CODEC_TYPE_AW88298: {
+                M5.In_I2C.bitOn(0x58, 0x02, 0b00000100, 400000);
                 // Create I2C ctrl interface for AW88298
                 i2c_cfg.addr = out_cfg.i2c_addr ? out_cfg.i2c_addr : 0x36;
                 codec_res.out_ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);

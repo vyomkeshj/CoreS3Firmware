@@ -13,5 +13,5 @@ idf_component_register(SRCS  "cfg_parse.c" "codec_board.c" "codec_init.cpp" "dum
                              "lcd_init.c" "drv/tca9554.c"
                        INCLUDE_DIRS ./include
                        PRIV_INCLUDE_DIRS drv
-                       REQUIRES "${COMPONENT_PRIV_REQUIRE}"
+                       REQUIRES "${COMPONENT_PRIV_REQUIRE}" M5Unified
                        EMBED_TXTFILES "board_cfg.txt")
